@@ -3,6 +3,8 @@
 # Reads /root/journal-app.env: DATABASE_URL, GIT_REPO_URL, GIT_BRANCH, and optional APP_PASSWORD,
 # OKX_API_KEY, OKX_API_SECRET, OKX_API_PASSPHRASE, OKX_BASE_URL.
 set -euo pipefail
+# pct exec and runuser do not always have /usr/local/bin in PATH: use the Node.js in /opt/node directly.
+export PATH="/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 . /root/journal-app.env && rm -f /root/journal-app.env
 export DEBIAN_FRONTEND=noninteractive
 NODE_MAJOR=24

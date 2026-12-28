@@ -9,6 +9,7 @@ Group=journal
 WorkingDirectory=/opt/journal/app
 EnvironmentFile=/etc/journal/journal.env
 Environment=NODE_ENV=production
+Environment=PATH=/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=/opt/node/bin/node scripts/start.mjs
 Restart=always
 RestartSec=5
