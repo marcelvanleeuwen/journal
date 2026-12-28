@@ -2,12 +2,13 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { parseTags } from "@/lib/orders";
 import { verifyPassword } from "@/lib/password";
 import { orderTable } from "@/lib/schema";
-import { getSession, requireLogin } from "@/lib/session";
+import { getSession, requireLogin, secureCookie } from "@/lib/session";
 import { syncOrders } from "@/lib/sync";
 
 export type FormState = { error?: string; ok?: boolean; message?: string; at?: number };
@@ -20,6 +21,14 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const password = String(formData.get("password") ?? "");
   const hash = process.env.APP_PASSWORD_HASH;
   if (!hash) return { error: "APP_PASSWORD_HASH is not set on the server." };
+
+  // A browser does not keep a secure cookie from a page opened over plain http (except on localhost).
+  // Without this check the login seems to work, but every next click goes back to the login page.
+  const origin = (await headers()).get("origin");
+  const host = origin ? new URL(origin).hostname : "";
+  if (secureCookie() && origin?.startsWith("http://") && host !== "localhost" && host !== "127.0.0.1") {
+    return { error: "Open the app over HTTPS (through your reverse proxy). Over http the login cookie is not kept. To test without HTTPS, set COOKIE_SECURE=false on the server." };
+  }
 
   // Slow down repeated wrong guesses (per server instance).
   if (Date.now() - failedLogins.last > 15 * 60 * 1000) failedLogins.count = 0;
