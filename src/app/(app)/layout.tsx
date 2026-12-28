@@ -12,6 +12,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="mr-4 font-semibold">Journal <span className="font-normal text-zinc-500">{okxConfig().instId}</span></Link>
           <Link href="/" className="btn-ghost">Trades</Link>
           <Link href="/stats" className="btn-ghost">Statistics</Link>
+          <Link href="/backup" className="btn-ghost">Backup</Link>
         </nav>
         <form action={logout}>
           <button type="submit" className="btn-ghost">Log out</button>

@@ -13,6 +13,8 @@ and it can also run on Flux Orbit without changes.
   that TP made. Only trades where the TP was hit with a profit are shown. Other orders are not imported.
 - Add lessons and tags to each trade, and filter the trades by tag
 - See the number of trades, profit, average return and average duration, and the results per month and per tag
+- The server syncs with OKX by itself once a day (turn it off with `AUTO_SYNC=false`)
+- Download a backup file with all trades and notes, and import it again (page **Backup**)
 
 Profit includes all fees: the cost of one BTC is the buy price plus fees, and a fee in BTC is valued at the
 price of the order.
@@ -32,7 +34,11 @@ moved the TP after buying. A stop loss is not a trade in the journal.
 ### Good to know about OKX
 
 - Through the API, OKX only gives the orders of the **last 3 months**. The app keeps every order it has
-  seen in its own database, so **sync at least every few weeks** to keep your full history.
+  seen in its own database, and syncs once a day by itself, so your full history stays.
+- Older trades and your notes are only in the database. **Download a backup now and then** (page Backup) and
+  keep it outside the server. Importing it adds what is missing; it never deletes or adds anything twice.
+- The trading history export (CSV) of OKX does not say which sell came from a TP, so the app does not
+  import it.
 - A buy with a TP is kept even before the TP is hit, so a TP that is hit months later can still be linked.
 - An account at my.okx.com (Europe) uses `OKX_BASE_URL=https://eea.okx.com`. The global site uses
   `https://www.okx.com`.
@@ -97,4 +103,5 @@ Environment variables (see `.env.example`): `APP_PORT=3000`, `NODE_VERSION=24`, 
 - `npm start` runs `scripts/start.mjs`. It starts the web server and updates the database, and tries again
   every 10 seconds if the database is not ready.
 - The health check is `GET /` (a redirect counts as healthy) or `GET /api/health`.
-- To move from Proxmox to Orbit: `pg_dump` the database on journal-db and restore it in the Orbit database.
+- To move from Proxmox to Orbit: `pg_dump` the database on journal-db and restore it in the Orbit database,
+  or download a backup on the Backup page and import it in the new app.

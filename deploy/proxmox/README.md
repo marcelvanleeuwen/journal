@@ -66,6 +66,9 @@ After a change: `systemctl restart journal`.
 
 - Add both containers to a backup job on your Proxmox Backup Server.
 - journal-db also makes a `pg_dump` every night at 03:30 in `/var/backups/journal` (kept 14 days).
+- The dumps are in the same container as the database: they do not help when that container is lost.
+  The backup job on your Proxmox Backup Server does.
+- In the app, the page Backup gives a file with all trades and notes. Keep one on your computer as well.
 - Restore a dump: `runuser -u postgres -- pg_restore --clean -d journal /var/backups/journal/journal-DATE.dump`
 
 ## Good to know

@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { BackupError, MAX_BACKUP_BYTES, parseBackup } from "@/lib/backup";
+import { restoreBackup } from "@/lib/backup-store";
 import { db } from "@/lib/db";
 import { parseTags } from "@/lib/orders";
 import { verifyPassword } from "@/lib/password";
@@ -104,4 +106,30 @@ export async function saveJournal(tradeId: string, _prev: FormState, formData: F
   await db.insert(tradeJournalTable).values({ entryOrderId: tradeId, ...values }).onConflictDoUpdate({ target: tradeJournalTable.entryOrderId, set: values });
   revalidatePath("/", "layout");
   return { ok: true, message: "Saved.", at: Date.now() };
+}
+
+// ---------- Backup ----------
+
+/** Adds the orders and notes from a backup file. Nothing is removed; see restoreBackup. */
+export async function importBackup(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireLogin();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a backup file first.", at: Date.now() };
+  if (file.size > MAX_BACKUP_BYTES) return { error: "This file is too large for a backup of the journal.", at: Date.now() };
+  try {
+    const backup = parseBackup(await file.text());
+    const r = await restoreBackup(backup);
+    console.log(`Backup imported: ${r.ordersAdded} orders added, ${r.ordersKnown} already there, ${r.notesSaved} notes saved, ${r.notesKept} notes kept (same or newer here)`);
+    revalidatePath("/", "layout");
+    const kept = r.notesKept ? ` ${r.notesKept} ${r.notesKept === 1 ? "note was" : "notes were"} kept, because the journal has the same or a newer version.` : "";
+    return {
+      ok: true,
+      message: `${r.ordersAdded} orders added (${r.ordersKnown} were already there), ${r.notesSaved} ${r.notesSaved === 1 ? "note" : "notes"} saved.${kept}`,
+      at: Date.now(),
+    };
+  } catch (error) {
+    if (error instanceof BackupError) return { error: error.message, at: Date.now() };
+    console.error("Backup import failed", error);
+    return { error: `Import failed: ${error instanceof Error ? error.message : String(error)}`, at: Date.now() };
+  }
 }

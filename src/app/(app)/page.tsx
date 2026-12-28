@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Stat } from "@/components/stat";
 import { SyncButton } from "@/components/sync-button";
+import { autoSyncEnabled } from "@/lib/auto-sync";
 import { dateTime, duration, gainColor, money, number, percent } from "@/lib/format";
 import { loadJournal } from "@/lib/journal";
 import { requireLogin } from "@/lib/session";
@@ -10,6 +11,7 @@ export default async function TradesPage({ searchParams }: PageProps<"/">) {
   const { tag } = await searchParams;
   const activeTag = typeof tag === "string" ? tag : null;
   const j = await loadJournal();
+  const autoSync = autoSyncEnabled();
   const { summary: s, quote, base } = j;
   const allTags = [...new Set(j.trades.flatMap((t) => t.tags))].sort();
   const trades = activeTag ? j.trades.filter((t) => t.tags.includes(activeTag)) : j.trades;
@@ -24,8 +26,8 @@ export default async function TradesPage({ searchParams }: PageProps<"/">) {
           </p>
           {j.sync?.lastError && <p className="text-rose-600">{j.sync.lastError}</p>}
           <p className="text-xs text-zinc-500">
-            Only buys with a take profit (TP) and the sells made by that TP are imported. OKX gives the last 3 months:
-            sync at least every few weeks.
+            Only buys with a take profit (TP) and the sells made by that TP are imported.{" "}
+            {autoSync ? "The server syncs by itself once a day." : "OKX gives the last 3 months: sync at least every few weeks."}
           </p>
         </div>
         <SyncButton />

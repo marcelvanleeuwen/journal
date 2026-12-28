@@ -14,6 +14,10 @@ function gitCommit(): string | null {
 const nextConfig: NextConfig = {
   generateBuildId: async () => gitCommit(),
   poweredByHeader: false,
+  experimental: {
+    // Room for the import of a backup file (at most 4 MB, see MAX_BACKUP_BYTES).
+    serverActions: { bodySizeLimit: "5mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {
