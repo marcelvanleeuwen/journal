@@ -6,8 +6,10 @@ import type { OkxOrder } from "./orders.ts";
 // On top of that, sync refuses to run unless the key itself only has the "Read" permission.
 
 export class OkxError extends Error {
-  constructor(message: string, readonly code?: string) {
+  code?: string;
+  constructor(message: string, code?: string) {
     super(message);
+    this.code = code;
   }
 }
 

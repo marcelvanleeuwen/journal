@@ -47,7 +47,14 @@ export async function logout() {
 
 export async function sync(): Promise<FormState> {
   await requireLogin();
-  const result = await syncOrders();
+  let result;
+  try {
+    result = await syncOrders();
+  } catch (error) {
+    // Errors outside the OKX part (e.g. the database): show them instead of failing the page.
+    console.error("OKX sync crashed", error);
+    return { error: `Sync failed: ${error instanceof Error ? error.message : String(error)}`, at: Date.now() };
+  }
   revalidatePath("/", "layout");
   return result.ok ? { ok: true, message: result.message, at: Date.now() } : { error: result.message, at: Date.now() };
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { db } from "./db.ts";
-import { getFinishedOrders, getKeyPermission, okxConfig } from "./okx.ts";
+import { getFinishedOrders, getKeyPermission, OkxError, okxConfig } from "./okx.ts";
 import { isReadOnly } from "./okx-sign.ts";
 import { toOrderData, type OrderData } from "./orders.ts";
 import { orderTable, syncTable } from "./schema.ts";
@@ -31,6 +31,7 @@ export async function syncOrders(): Promise<SyncResult> {
       if (!isReadOnly(permission)) {
         const message = `This API key has the permission "${permission || "unknown"}". Use a key with only "Read". Nothing was synced.`;
         await save({ permission, lastError: message });
+        console.error(`OKX sync refused: ${message}`);
         return { ok: false, message };
       }
 
@@ -45,9 +46,11 @@ export async function syncOrders(): Promise<SyncResult> {
         await tx.insert(orderTable).values(rows.slice(i, i + 500)).onConflictDoUpdate({ target: orderTable.id, set });
       }
       await save({ permission, lastError: null, lastSuccessAt: now, received: rows.length });
+      console.log(`OKX sync: ${rows.length} filled ${instId} orders received (key permission: ${permission})`);
       return { ok: true, message: `${rows.length} filled ${rows.length === 1 ? "order" : "orders"} received from OKX.` };
     } catch (error) {
       const message = `OKX sync failed: ${error instanceof Error ? error.message : String(error)}`;
+      console.error(message, error instanceof OkxError && error.code ? `(OKX code ${error.code})` : "");
       await save({ lastError: message });
       return { ok: false, message };
     }
