@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs inside the journal-db container. Called by create-containers.sh.
+# Runs inside the journal-db container. Called by journal.sh on the Proxmox node.
 set -euo pipefail
 . /root/journal-db.env && rm -f /root/journal-db.env
 export DEBIAN_FRONTEND=noninteractive

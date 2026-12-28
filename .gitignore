@@ -43,5 +43,3 @@ next-env.d.ts
 # allow the example env file
 !.env.example
 
-# Proxmox settings with your own IDs and IP addresses
-proxmox.env

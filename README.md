@@ -69,6 +69,12 @@ Checks: `npm test` (calculations), `npm run typecheck`, `npm run lint`.
 
 ## Run it on Proxmox
 
+Like the Proxmox VE helper scripts, on a Proxmox node as root:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelvanleeuwen/journal/main/deploy/proxmox/journal.sh)"
+```
+
 See [deploy/proxmox/README.md](deploy/proxmox/README.md).
 
 ## Run it on Flux Orbit
