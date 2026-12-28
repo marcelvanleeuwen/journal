@@ -1,0 +1,5 @@
+{
+  "release": {
+    "include": ["drizzle", "next.config.ts", "scripts"]
+  }
+}

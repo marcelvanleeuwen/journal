@@ -1,0 +1,69 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { parseTags } from "@/lib/orders";
+import { verifyPassword } from "@/lib/password";
+import { orderTable } from "@/lib/schema";
+import { getSession, requireLogin } from "@/lib/session";
+import { syncOrders } from "@/lib/sync";
+
+export type FormState = { error?: string; ok?: boolean; message?: string; at?: number };
+
+// ---------- Login ----------
+
+const failedLogins = { count: 0, last: 0 };
+
+export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+  const password = String(formData.get("password") ?? "");
+  const hash = process.env.APP_PASSWORD_HASH;
+  if (!hash) return { error: "APP_PASSWORD_HASH is not set on the server." };
+
+  // Slow down repeated wrong guesses (per server instance).
+  if (Date.now() - failedLogins.last > 15 * 60 * 1000) failedLogins.count = 0;
+  // Count this attempt before checking it, so that many guesses at the same time do not all skip the wait.
+  const earlier = failedLogins.count++;
+  failedLogins.last = Date.now();
+  if (earlier > 0) await new Promise((r) => setTimeout(r, Math.min(earlier, 10) * 1000));
+
+  if (!(await verifyPassword(password, hash))) return { error: "Wrong password." };
+
+  failedLogins.count = 0;
+  const session = await getSession();
+  session.loggedIn = true;
+  await session.save();
+  redirect("/");
+}
+
+export async function logout() {
+  const session = await getSession();
+  session.destroy();
+  redirect("/login");
+}
+
+// ---------- OKX ----------
+
+export async function sync(): Promise<FormState> {
+  await requireLogin();
+  const result = await syncOrders();
+  revalidatePath("/", "layout");
+  return result.ok ? { ok: true, message: result.message, at: Date.now() } : { error: result.message, at: Date.now() };
+}
+
+// ---------- Journal ----------
+
+export async function saveJournal(orderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  await requireLogin();
+  const lessons = String(formData.get("lessons") ?? "").trim().slice(0, 20_000) || null;
+  const tags = parseTags(String(formData.get("tags") ?? ""));
+  const updated = await db
+    .update(orderTable)
+    .set({ lessons, tags, journalUpdatedAt: new Date() })
+    .where(eq(orderTable.id, orderId))
+    .returning({ id: orderTable.id });
+  if (updated.length === 0) return { error: "This order no longer exists.", at: Date.now() };
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Saved.", at: Date.now() };
+}

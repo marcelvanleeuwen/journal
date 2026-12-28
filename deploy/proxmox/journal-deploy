@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Gets the latest code from Git, builds it and restarts the app, like Flux Orbit.
+# Does nothing if the commit did not change. Usage: journal-deploy [--force]
+set -euo pipefail
+exec 9>/run/journal-deploy.lock
+flock -n 9 || { echo "A deploy is already running."; exit 0; }
+. /etc/journal/deploy.conf
+APP=/opt/journal/app
+as_app() { runuser -u journal -- "$@"; }
+
+[ -d "$APP/.git" ] || as_app git clone --quiet --branch "$GIT_BRANCH" "$GIT_REPO_URL" "$APP"
+cd "$APP"
+as_app git fetch --quiet origin "$GIT_BRANCH"
+NEW=$(as_app git rev-parse FETCH_HEAD)
+OLD=$(cat /opt/journal/deployed 2>/dev/null || true)
+if [ "$NEW" = "$OLD" ] && [ "${1:-}" != "--force" ]; then exit 0; fi
+
+echo "Deploying $NEW"
+as_app git reset --hard --quiet FETCH_HEAD
+as_app bash -c 'set -a; . /etc/journal/journal.env; set +a; npm ci --no-audit --no-fund && npm run build'
+echo "$NEW" > /opt/journal/deployed
+# npm start (scripts/start.mjs) applies the database migrations.
+systemctl restart journal.service
+echo "Deployed. Log: journalctl -u journal -f"

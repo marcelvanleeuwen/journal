@@ -1,0 +1,22 @@
+[Unit]
+Description=BTC-USDC journal app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=journal
+Group=journal
+WorkingDirectory=/opt/journal/app
+EnvironmentFile=/etc/journal/journal.env
+Environment=NODE_ENV=production
+ExecStart=/opt/node/bin/node scripts/start.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/journal/app/.next
+
+[Install]
+WantedBy=multi-user.target
