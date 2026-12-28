@@ -35,9 +35,14 @@ export type Backup = { orders: BackupOrder[]; journals: BackupJournal[] };
 
 export class BackupError extends Error {}
 
+/** Whether the journal uses an order: a buy with a take profit (TP), or a sell linked to such a buy. */
+export function isTradeOrder(o: Pick<BackupOrder, "side" | "tpPrice" | "entryOrderId">) {
+  return o.side === "buy" ? o.tpPrice !== null : o.entryOrderId !== null;
+}
+
 /** The text of a backup file. Dates are written as ISO text. */
 export function toBackupText(backup: Backup, exportedAt = new Date()): string {
-  const orders = backup.orders.map((o) => ({
+  const orders = backup.orders.filter(isTradeOrder).map((o) => ({
     id: o.id, instId: o.instId, side: o.side, ordType: o.ordType, state: o.state, price: o.price, avgPrice: o.avgPrice,
     size: o.size, notional: o.notional, fee: o.fee, feeCcy: o.feeCcy, rebate: o.rebate, rebateCcy: o.rebateCcy,
     createdAt: o.createdAt, filledAt: o.filledAt, syncedAt: o.syncedAt, source: o.source, algoId: o.algoId,
@@ -59,7 +64,8 @@ export function parseBackup(text: string): Backup {
   if (data.version !== BACKUP_VERSION) throw new BackupError(`This backup has version ${String(data.version)}; this app reads version ${BACKUP_VERSION}.`);
   if (!Array.isArray(data.orders) || !Array.isArray(data.journals)) throw new BackupError("The backup has no list of orders or notes.");
 
-  const orders = data.orders.map((o, i) => readOrder(o, `order ${i + 1}`));
+  // Orders that are not part of a trade (from older backups) are left out.
+  const orders = data.orders.map((o, i) => readOrder(o, `order ${i + 1}`)).filter(isTradeOrder);
   const journals = data.journals.map((j, i) => readJournal(j, `note ${i + 1}`));
   if (new Set(orders.map((o) => o.id)).size !== orders.length) throw new BackupError("The backup has the same order twice.");
   if (new Set(journals.map((j) => j.entryOrderId)).size !== journals.length) throw new BackupError("The backup has notes for the same trade twice.");

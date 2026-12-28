@@ -23,6 +23,18 @@ test("a backup file reads back the same orders and notes", () => {
   assert.deepEqual(parseBackup(toBackupText(backup)), backup);
 });
 
+test("orders that are not part of a trade are left out of the file and of the import", () => {
+  const extra = [
+    { ...backup.orders[0], id: "B9", tpPrice: null }, // buy without TP
+    { ...backup.orders[1], id: "S9", entryOrderId: null }, // sell not made by a TP
+  ];
+  const text = toBackupText({ ...backup, orders: [...backup.orders, ...extra] });
+  assert.deepEqual(parseBackup(text).orders.map((o) => o.id), ["B1", "S1"]);
+  const old = JSON.parse(toBackupText(backup));
+  old.orders.push(...JSON.parse(JSON.stringify(extra)));
+  assert.deepEqual(parseBackup(JSON.stringify(old)).orders.map((o) => o.id), ["B1", "S1"]);
+});
+
 test("a file that is not a backup is refused with a readable message", () => {
   assert.throws(() => parseBackup("not json"), BackupError);
   assert.throws(() => parseBackup(JSON.stringify({ hello: 1 })), /not a backup file/);
