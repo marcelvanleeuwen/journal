@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs inside the journal-app container. Called by journal.sh on the Proxmox node.
-# Reads /root/journal-app.env: DATABASE_URL, GIT_REPO_URL, GIT_BRANCH, and optional APP_PASSWORD,
+# Reads /root/journal-app.env: DATABASE_URL, GIT_REPO_URL, GIT_BRANCH, and optional APP_USERNAME, APP_PASSWORD,
 # OKX_API_KEY, OKX_API_SECRET, OKX_API_PASSPHRASE, OKX_BASE_URL.
 set -euo pipefail
 # pct exec and runuser do not always have /usr/local/bin in PATH: use the Node.js in /opt/node directly.
@@ -28,7 +28,7 @@ GIT_REPO_URL=$GIT_REPO_URL
 GIT_BRANCH=$GIT_BRANCH
 CONF
 
-# Same format as scripts/hash-password.mjs: scrypt:<salt hex>:<hash hex>
+# Same format as scripts/setup-login.mjs: scrypt:<salt hex>:<hash hex>
 HASH=""
 if [ -n "${APP_PASSWORD:-}" ]; then
   HASH=$(APP_PASSWORD="$APP_PASSWORD" node -e '
@@ -37,6 +37,13 @@ if [ -n "${APP_PASSWORD:-}" ]; then
     console.log(`scrypt:${salt.toString("hex")}:${scryptSync(process.env.APP_PASSWORD, salt, 64).toString("hex")}`);')
 fi
 
+# 2FA secret for an authenticator app (base32, 20 random bytes). journal.sh shows it as a QR code at the end.
+TOTP_SECRET=$(node -e '
+  const b = require("node:crypto").randomBytes(20), A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0, v = 0, out = "";
+  for (const x of b) { v = (v << 8) | x; bits += 8; while (bits >= 5) { out += A[(v >>> (bits - 5)) & 31]; bits -= 5; } }
+  console.log(out);')
+
 # The same variables as on Orbit. Created once; your own values stay when you run this again.
 # Values in single quotes: read the same way by systemd and by bash, without expanding $ signs.
 if [ ! -f /etc/journal/journal.env ]; then
@@ -44,8 +51,10 @@ if [ ! -f /etc/journal/journal.env ]; then
   cat > /etc/journal/journal.env <<CONF
 APP_PORT=3000
 DATABASE_URL='$DATABASE_URL'
-# A new hash: npm run hash-password (on your Mac, in the journal folder)
+# Login. Change it with: cd /opt/journal/app && npm run setup-login
+APP_USERNAME='${APP_USERNAME:-}'
 APP_PASSWORD_HASH='$HASH'
+APP_TOTP_SECRET='$TOTP_SECRET'
 SESSION_SECRET='$(openssl rand -base64 32)'
 NEXT_SERVER_ACTIONS_ENCRYPTION_KEY='$(openssl rand -base64 32)'
 # The reverse proxy serves HTTPS, so the cookie stays secure

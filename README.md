@@ -8,7 +8,7 @@ and it can also run on Flux Orbit without changes.
 
 ## What it does
 
-- Log in with one password (encrypted session cookie)
+- Log in with a username, a password and a code from an authenticator app (2FA, TOTP), with an encrypted session cookie
 - Sync **trades** from OKX. A trade is a buy with a **take profit (TP)** set on the order form, and the sell
   that TP made. Only trades where the TP was hit with a profit are shown. Other orders are not imported.
 - Add lessons and tags to each trade, and filter the trades by tag
@@ -58,7 +58,7 @@ You need Node.js 24 and PostgreSQL.
 ```bash
 npm install
 cp .env.example .env                  # fill in DATABASE_URL, the secrets and the OKX key
-npm run hash-password                 # makes APP_PASSWORD_HASH
+npm run setup-login                   # username, password and 2FA (QR code for your authenticator app)
 npm run db:migrate                    # creates the tables
 npm run dev                           # http://localhost:3001
 ```
@@ -89,7 +89,8 @@ The same as the portfolio app: connect the repository at [orbit.runonflux.com](h
 choose the `main` branch, add a PostgreSQL database and run the app as **Enterprise**, so that nobody else
 can read the environment variables.
 
-Environment variables (see `.env.example`): `APP_PORT=3000`, `NODE_VERSION=24`, `APP_PASSWORD_HASH`,
+Environment variables (see `.env.example`): `APP_PORT=3000`, `NODE_VERSION=24`, `APP_USERNAME`, `APP_PASSWORD_HASH`, `APP_TOTP_SECRET`
+(make these three on your computer with `npm run setup-login`),
 `SESSION_SECRET`, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`, the `OKX_*` values, and `DATABASE_URL` (Orbit sets it).
 
 - `flux.json` makes sure that `drizzle/` and `scripts/` are copied to the release.

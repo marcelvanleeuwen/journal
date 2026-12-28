@@ -135,6 +135,11 @@ STORAGE=$(pick_storage rootdir "container disks")
 TEMPLATE_STORAGE=$(pick_storage vztmpl "Debian 13 template")
 
 while :; do
+  APP_USERNAME=$(ask "Login" "Username to log in to the journal" "${APP_USERNAME:-}")
+  [[ $APP_USERNAME =~ ^[^[:space:]\']{1,64}$ ]] && break
+  w --title "Login" --msgbox "Use 1 to 64 characters, without spaces or single quotes." 8 72 || true
+done
+while :; do
   APP_PASSWORD=$(secret "Login" "Password to log in to the journal (at least 12 characters)")
   CHECK=$(secret "Login" "Type the password again")
   if [ "$APP_PASSWORD" != "$CHECK" ]; then MSG="The passwords are not the same."
@@ -259,6 +264,7 @@ done
 push_env "$APP_CTID" /root/journal-app.env "DATABASE_URL=postgresql://journal:$DB_PASSWORD@$DB_ADDR:5432/journal?sslmode=require
 GIT_REPO_URL=https://github.com/$REPO.git
 GIT_BRANCH=$BRANCH
+APP_USERNAME='$APP_USERNAME'
 APP_PASSWORD='$APP_PASSWORD'
 OKX_API_KEY='$OKX_API_KEY'
 OKX_API_SECRET='$OKX_API_SECRET'
@@ -285,6 +291,12 @@ echo -e " ${GN}${BD}Journal is installed.${CL}"
 echo
 echo -e "   App:       ${BL}http://$APP_ADDR:3000${CL}  (CT $APP_CTID)"
 echo -e "   Database:  $DB_ADDR  (CT $DB_CTID)"
+echo
+echo -e "   ${BD}Two-step login:${CL} scan this QR code with your authenticator app (1Password, Bitwarden, Google Authenticator, ...)."
+echo "   You log in with your username, your password and the code from that app."
+echo
+pct exec "$APP_CTID" -- bash -c 'cd /opt/journal/app && /opt/node/bin/node scripts/setup-login.mjs --show /etc/journal/journal.env' </dev/null || true
+echo "   Show the QR code again later: pct exec $APP_CTID -- bash -c 'cd /opt/journal/app && npm run setup-login -- --show'"
 echo
 echo "   Next steps:"
 echo "   1. Point your reverse proxy with HTTPS to http://$APP_ADDR:3000 and log in there."

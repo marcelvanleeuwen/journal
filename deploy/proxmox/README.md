@@ -12,7 +12,8 @@ The script asks for:
 
 - **Default** or **advanced** settings: container IDs, cores, memory, disk, bridge, VLAN, IP addresses
 - the storage for the containers and the template (only if there is more than one)
-- the password to log in to the journal
+- the username and password to log in to the journal. At the end it shows a QR code for your authenticator app:
+  you log in with username, password and the code from that app (2FA).
 - your OKX region (my.okx.com or www.okx.com) and, if you want, the OKX API key (Read only)
 
 Then it makes two unprivileged LXC containers with Debian 13, installs everything and starts the app:
@@ -48,7 +49,10 @@ All settings are in `/etc/journal/journal.env` in journal-app (the same variable
 After a change: `systemctl restart journal`.
 
 - OKX key added later: fill in `OKX_API_KEY`, `OKX_API_SECRET` and `OKX_API_PASSPHRASE`.
-- New password: make a hash on your Mac with `npm run hash-password` and put it in `APP_PASSWORD_HASH`.
+- New username, password or 2FA (for example a new phone): `pct enter <APP_CTID>`, then
+  `cd /opt/journal/app && npm run setup-login` and `systemctl restart journal`.
+  It saves only after you typed a correct code from the app, so you cannot lock yourself out by mistake.
+- Show the QR code again: `cd /opt/journal/app && npm run setup-login -- --show`
 - Values are in single quotes. A value with a single quote in it is not supported.
 
 ## Updates
