@@ -68,7 +68,8 @@ fi
 
 header
 [ "$(id -u)" = 0 ] || die "Run this as root."
-[ "$(dpkg --print-architecture)" = amd64 ] || die "Only amd64 is supported."
+ARCH=$(dpkg --print-architecture)
+[ "$ARCH" = amd64 ] || die "Only amd64 is supported."
 command -v whiptail >/dev/null || die "whiptail is missing."
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -184,7 +185,8 @@ msg_ok "Downloaded the setup files"
 
 msg_info "Getting the Debian 13 template"
 run pveam update
-TEMPLATE=$(pveam available --section system | awk '{print $2}' | grep '^debian-13-standard_' | sort -V | tail -1)
+# Proxmox also lists arm64 templates: take the one for this node's architecture.
+TEMPLATE=$(pveam available --section system | awk '{print $2}' | grep -E "^debian-13-standard_.*_${ARCH}\.tar\." | sort -V | tail -1)
 [ -n "$TEMPLATE" ] || die "No Debian 13 template found."
 pveam list "$TEMPLATE_STORAGE" | grep -q "$TEMPLATE" || run pveam download "$TEMPLATE_STORAGE" "$TEMPLATE"
 msg_ok "Debian 13 template: $TEMPLATE"
