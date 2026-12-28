@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <header className="mb-8 flex items-center justify-between">
         <nav className="flex flex-wrap items-center gap-1">
           <Link href="/" className="mr-4 font-semibold">Journal <span className="font-normal text-zinc-500">{okxConfig().instId}</span></Link>
-          <Link href="/" className="btn-ghost">Orders</Link>
+          <Link href="/" className="btn-ghost">Trades</Link>
           <Link href="/stats" className="btn-ghost">Statistics</Link>
         </nav>
         <form action={logout}>

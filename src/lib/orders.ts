@@ -17,6 +17,27 @@ export type OkxOrder = {
   cTime: string;
   uTime: string;
   fillTime?: string;
+  /** "7" = made by a TP/SL order */
+  source?: string;
+  /** For an order made by an algo order (e.g. a TP): the id of that algo order */
+  algoId?: string;
+  /** TP and SL set on the order form when the order was placed */
+  attachAlgoOrds?: { tpTriggerPx?: string; tpTriggerRatio?: string; slTriggerPx?: string }[];
+};
+
+/** An OKX algo order (TP/SL) that was triggered. */
+export type OkxAlgo = {
+  algoId: string;
+  instId: string;
+  ordType: string;
+  state: string;
+  /** "tp" if the take profit was hit, "sl" if the stop loss was hit */
+  actualSide: string;
+  tpTriggerPx: string;
+  /** When OKX made the algo order: for a TP set on a buy, the moment that buy was filled */
+  cTime: string;
+  ordId?: string;
+  ordIdList?: string[];
 };
 
 export type OrderData = {
@@ -40,6 +61,14 @@ export type OrderData = {
   rebateCcy: string | null;
   createdAt: Date;
   filledAt: Date;
+  /** Buy: TP price from the order form. TP sell: the TP price that was hit. */
+  tpPrice: number | null;
+  /** TP sell: the buy it belongs to */
+  entryOrderId: string | null;
+  /** OKX order source: "7" = made by a TP/SL order */
+  source: string | null;
+  /** Sell made by an algo order: the id of that algo order */
+  algoId: string | null;
 };
 
 const num = (text: string | undefined) => {
@@ -72,7 +101,45 @@ export function toOrderData(o: OkxOrder): OrderData | null {
     rebateCcy: o.rebateCcy || null,
     createdAt,
     filledAt: time(o.fillTime) ?? time(o.uTime) ?? createdAt,
+    tpPrice: num(o.attachAlgoOrds?.find((a) => num(a.tpTriggerPx) > 0)?.tpTriggerPx) || null,
+    entryOrderId: null,
+    source: o.source || null,
+    algoId: o.algoId || null,
   };
+}
+
+/** Whether a buy had a take profit on the order form. */
+export function hasTakeProfit(o: OkxOrder) {
+  return (o.attachAlgoOrds ?? []).some((a) => num(a.tpTriggerPx) > 0 || num(a.tpTriggerRatio) > 0);
+}
+
+/** OKX makes the TP order at the moment the buy is filled. A little room for rounding. */
+const LINK_MS = 2000;
+
+/**
+ * Links each triggered take profit to the buy it was set on, and to the sell it made.
+ * OKX gives no id from the TP back to the buy, so the link is the time: the TP order is made when the buy is filled.
+ * Returns the TP sells (with entryOrderId and the TP price that was hit) and the TPs that could not be linked.
+ */
+export function linkTakeProfits(algos: OkxAlgo[], buys: Pick<OrderData, "id" | "filledAt">[], sells: OrderData[]) {
+  const linked: OrderData[] = [];
+  const unlinked: string[] = [];
+  for (const algo of algos) {
+    if (algo.actualSide !== "tp" || algo.state !== "effective") continue;
+    const created = Number(algo.cTime);
+    const entry = buys
+      .map((b) => ({ b, dt: Math.abs(b.filledAt.getTime() - created) }))
+      .filter((x) => x.dt <= LINK_MS)
+      .sort((x, y) => x.dt - y.dt)[0]?.b;
+    const ids = new Set([...(algo.ordIdList ?? []), algo.ordId].filter(Boolean));
+    const made = sells.filter((s) => s.side === "sell" && ids.has(s.id));
+    if (!entry || made.length === 0) {
+      unlinked.push(algo.algoId);
+      continue;
+    }
+    for (const sell of made) linked.push({ ...sell, entryOrderId: entry.id, tpPrice: num(algo.tpTriggerPx) || sell.tpPrice });
+  }
+  return { linked, unlinked };
 }
 
 /** Net fee of an order in one currency: paid minus received. */

@@ -7,7 +7,7 @@ export const orderSide = pgEnum("OrderSide", ["buy", "sell"]);
 
 const time = () => timestamp({ precision: 3, mode: "date" });
 
-/** An order at OKX that was (partly) filled, with your own journal notes. */
+/** A filled order at OKX that is part of a trade: a buy with a take profit (TP), or the sell made by that TP. */
 export const orderTable = pgTable(
   "OkxOrder",
   {
@@ -34,13 +34,25 @@ export const orderTable = pgTable(
     createdAt: time().notNull(),
     filledAt: time().notNull(),
     syncedAt: time().notNull(),
-    // ---- Your journal ----
-    lessons: text(),
-    tags: text().array().notNull().default(sql`'{}'::text[]`),
-    journalUpdatedAt: time(),
+    /** OKX order source: "7" = made by a TP/SL order */
+    source: text(),
+    /** Sell made by an algo order: the id of that algo order */
+    algoId: text(),
+    /** Buy: TP price on the order form. TP sell: the TP price that was hit. */
+    tpPrice: doublePrecision(),
+    /** TP sell: the id of the buy it belongs to */
+    entryOrderId: text(),
   },
-  (t) => [index("OkxOrder_filledAt_idx").on(t.filledAt), index("OkxOrder_tags_idx").using("gin", t.tags)],
+  (t) => [index("OkxOrder_filledAt_idx").on(t.filledAt), index("OkxOrder_entryOrderId_idx").on(t.entryOrderId)],
 );
+
+/** Your notes on a trade. The trade itself is worked out from the orders; the id is the id of its buy. */
+export const tradeJournalTable = pgTable("TradeJournal", {
+  entryOrderId: text().primaryKey(),
+  lessons: text(),
+  tags: text().array().notNull().default(sql`'{}'::text[]`),
+  updatedAt: time().notNull(),
+});
 
 /** State of the last sync with OKX (one row). */
 export const syncTable = pgTable("Sync", {

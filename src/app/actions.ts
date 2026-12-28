@@ -1,13 +1,13 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { parseTags } from "@/lib/orders";
 import { verifyPassword } from "@/lib/password";
-import { orderTable } from "@/lib/schema";
+import { orderTable, tradeJournalTable } from "@/lib/schema";
 import { getSession, requireLogin, secureCookie } from "@/lib/session";
 import { syncOrders } from "@/lib/sync";
 
@@ -70,16 +70,15 @@ export async function sync(): Promise<FormState> {
 
 // ---------- Journal ----------
 
-export async function saveJournal(orderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+/** Saves lessons and tags of a trade. `tradeId` is the id of the trade's buy. */
+export async function saveJournal(tradeId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   await requireLogin();
   const lessons = String(formData.get("lessons") ?? "").trim().slice(0, 20_000) || null;
   const tags = parseTags(String(formData.get("tags") ?? ""));
-  const updated = await db
-    .update(orderTable)
-    .set({ lessons, tags, journalUpdatedAt: new Date() })
-    .where(eq(orderTable.id, orderId))
-    .returning({ id: orderTable.id });
-  if (updated.length === 0) return { error: "This order no longer exists.", at: Date.now() };
+  const [buy] = await db.select({ id: orderTable.id }).from(orderTable).where(and(eq(orderTable.id, tradeId), eq(orderTable.side, "buy")));
+  if (!buy) return { error: "This trade no longer exists.", at: Date.now() };
+  const values = { lessons, tags, updatedAt: new Date() };
+  await db.insert(tradeJournalTable).values({ entryOrderId: tradeId, ...values }).onConflictDoUpdate({ target: tradeJournalTable.entryOrderId, set: values });
   revalidatePath("/", "layout");
   return { ok: true, message: "Saved.", at: Date.now() };
 }

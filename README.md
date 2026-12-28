@@ -1,7 +1,7 @@
 # Journal
 
-My own order journal for **BTC-USDC** trades on **OKX**. The app reads my filled orders from OKX with a
-**read-only** API key, and I add lessons and tags to each order. It shows my results and statistics.
+My own trade journal for **BTC-USDC** on **OKX**. The app reads my trades from OKX with a **read-only**
+API key, and I add lessons and tags to each trade. It shows my results and statistics.
 
 Made with the same techniques as my portfolio app. It runs on my Proxmox cluster in two LXC containers,
 and it can also run on Flux Orbit without changes.
@@ -9,13 +9,19 @@ and it can also run on Flux Orbit without changes.
 ## What it does
 
 - Log in with one password (encrypted session cookie)
-- Sync filled orders of BTC-USDC from OKX (also partly filled orders that were canceled)
-- Add lessons, notes and tags to each order, and filter the orders by tag
-- See your position, average cost, open result (with the last OKX price), realized result, win rate,
-  fees and volume
-- See the results per month and per tag
+- Sync **trades** from OKX. A trade is a buy with a **take profit (TP)** set on the order form, and the sell
+  that TP made. Only trades where the TP was hit with a profit are shown. Other orders are not imported.
+- Add lessons and tags to each trade, and filter the trades by tag
+- See the number of trades, profit, average return and average duration, and the results per month and per tag
 
-Results use the average cost method and include fees. A fee in BTC is valued at the price of the order.
+Profit includes all fees: the cost of one BTC is the buy price plus fees, and a fee in BTC is valued at the
+price of the order.
+
+### How a TP is linked to its buy
+
+OKX gives no id from a TP back to the buy it was set on. But OKX makes the TP order at the exact moment the buy
+is filled, so the app links them by that time. The TP price shown is the price that was hit, also when you
+moved the TP after buying. A stop loss is not a trade in the journal.
 
 ### Read-only, twice
 
@@ -27,7 +33,7 @@ Results use the average cost method and include fees. A fee in BTC is valued at 
 
 - Through the API, OKX only gives the orders of the **last 3 months**. The app keeps every order it has
   seen in its own database, so **sync at least every few weeks** to keep your full history.
-- A sell of BTC that you bought before your first known order has an unknown result ("?").
+- A buy with a TP is kept even before the TP is hit, so a TP that is hit months later can still be linked.
 - An account at my.okx.com (Europe) uses `OKX_BASE_URL=https://eea.okx.com`. The global site uses
   `https://www.okx.com`.
 

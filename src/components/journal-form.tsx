@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { saveJournal, type FormState } from "@/app/actions";
 
-export function JournalForm({ orderId, lessons, tags, knownTags }: { orderId: string; lessons: string; tags: string[]; knownTags: string[] }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveJournal.bind(null, orderId), {});
+export function JournalForm({ tradeId, lessons, tags, knownTags }: { tradeId: string; lessons: string; tags: string[]; knownTags: string[] }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(saveJournal.bind(null, tradeId), {});
   return (
     <form action={action} className="space-y-4">
       <div>

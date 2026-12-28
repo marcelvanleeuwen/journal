@@ -1,15 +1,14 @@
 import "server-only";
-import { getLastPrice, okxConfig } from "./okx.ts";
+import { okxConfig } from "./okx.ts";
 import { splitPair } from "./orders.ts";
-import { analyse } from "./stats.ts";
-import { getOrders, getSyncState } from "./sync.ts";
+import { getJournals, getOrders, getSyncState } from "./sync.ts";
+import { buildTrades } from "./trades.ts";
 
-/** Everything the pages show: orders from the database, results, and the current price from OKX. */
+/** Everything the pages show: the trades worked out from the stored orders, with your notes. */
 export async function loadJournal() {
   const { instId } = okxConfig();
   const [base, quote] = splitPair(instId);
-  const [orders, sync, lastPrice] = await Promise.all([getOrders(), getSyncState(), getLastPrice(instId)]);
-  const { results, summary } = analyse(orders, base, quote);
-  const unrealized = lastPrice && summary.position > 0 ? summary.position * lastPrice - summary.costBasis : null;
-  return { instId, base, quote, orders, sync, lastPrice, results, summary, unrealized };
+  const [orders, journals, sync] = await Promise.all([getOrders(), getJournals(), getSyncState()]);
+  const { trades, summary } = buildTrades(orders, journals, base, quote);
+  return { instId, base, quote, trades, summary, sync };
 }

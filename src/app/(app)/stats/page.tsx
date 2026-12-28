@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { gainColor, money, percent } from "@/lib/format";
+import { gainColor, money } from "@/lib/format";
 import { loadJournal } from "@/lib/journal";
 import { requireLogin } from "@/lib/session";
-import type { Summary } from "@/lib/stats";
+import type { Summary } from "@/lib/trades";
 
 type Row = Summary["byMonth"][number] | Summary["byTag"][number];
 
@@ -18,10 +18,11 @@ export default async function StatsPage() {
         rows={summary.byTag}
         name={(r) => ("tag" in r ? <Link href={`/?tag=${encodeURIComponent(r.tag)}`} className="hover:underline">#{r.tag}</Link> : "")}
         quote={quote}
-        empty="No tags yet. Open an order and add tags to compare your setups."
+        empty="No tags yet. Open a trade and add tags to compare your setups."
       />
       <p className="text-xs text-zinc-500">
-        Results use the average cost method and include fees. A trade is a sell with a known result. An order with several tags counts for each tag.
+        A trade is a buy with a take profit (TP) that was hit with a profit. Profit includes all fees. A trade is counted in
+        the month it was closed. A trade with several tags counts for each tag.
       </p>
     </main>
   );
@@ -32,15 +33,15 @@ function Table({ title, first, rows, name, quote, empty }: { title: string; firs
     <section className="card overflow-x-auto p-0">
       <h2 className="px-5 pt-5 pb-3 font-semibold">{title}</h2>
       {rows.length === 0 ? (
-        <p className="px-5 pb-6 text-sm text-zinc-500">{empty ?? "No orders yet."}</p>
+        <p className="px-5 pb-6 text-sm text-zinc-500">{empty ?? "No trades yet."}</p>
       ) : (
         <table className="table">
           <thead>
             <tr>
               <th>{first}</th>
-              <th className="num">Realized result</th>
               <th className="num">Trades</th>
-              <th className="num">Win rate</th>
+              <th className="num">Profit</th>
+              <th className="num">Average profit</th>
               <th className="num">Fees</th>
               <th className="num">Volume</th>
             </tr>
@@ -49,9 +50,9 @@ function Table({ title, first, rows, name, quote, empty }: { title: string; firs
             {rows.map((r, i) => (
               <tr key={i}>
                 <td>{name(r)}</td>
-                <td className={`num ${gainColor(r.realized)}`}>{money(r.realized, quote)}</td>
                 <td className="num">{r.trades}</td>
-                <td className="num">{r.trades ? percent(r.wins / r.trades).replace("+", "") : "–"}</td>
+                <td className={`num ${gainColor(r.profit)}`}>{money(r.profit, quote)}</td>
+                <td className="num">{money(r.profit / r.trades, quote)}</td>
                 <td className="num text-zinc-500">{money(r.fees, quote)}</td>
                 <td className="num">{money(r.volume, quote)}</td>
               </tr>

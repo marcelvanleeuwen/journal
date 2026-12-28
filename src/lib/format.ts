@@ -67,3 +67,13 @@ export function gainColor(value: number | null | undefined) {
   if (value == null || Math.abs(value) < 1e-9) return "text-zinc-500";
   return value > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
 }
+
+/** 3d 4h, 5h 12m or 12m */
+export function duration(ms: number | null | undefined) {
+  if (ms == null || !(ms >= 0)) return "–";
+  const minutes = Math.round(ms / 60_000);
+  const [d, h, m] = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60];
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}

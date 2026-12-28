@@ -1,19 +1,27 @@
 import "server-only";
 import { desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { db } from "./db.ts";
-import { getFinishedOrders, getKeyPermission, OkxError, okxConfig } from "./okx.ts";
+import { getFinishedOrders, getKeyPermission, getTriggeredAlgos, OkxError, okxConfig } from "./okx.ts";
 import { isReadOnly } from "./okx-sign.ts";
-import { toOrderData, type OrderData } from "./orders.ts";
-import { orderTable, syncTable } from "./schema.ts";
+import { hasTakeProfit, linkTakeProfits, toOrderData, type OrderData } from "./orders.ts";
+import { orderTable, syncTable, tradeJournalTable } from "./schema.ts";
 
 const SYNC_ID = "okx";
 const LOCK_ID = 727_003; // one sync at a time, also with several servers
 
-// Only the fields from OKX are updated; your lessons and tags stay as they are.
-const okxFields = ["instId", "side", "ordType", "state", "price", "avgPrice", "size", "notional", "fee", "feeCcy", "rebate", "rebateCcy", "createdAt", "filledAt", "syncedAt"] as const;
+// The fields that come from OKX. They are updated on every sync.
+const okxFields = [
+  "instId", "side", "ordType", "state", "price", "avgPrice", "size", "notional", "fee", "feeCcy", "rebate", "rebateCcy",
+  "createdAt", "filledAt", "syncedAt", "source", "algoId", "tpPrice", "entryOrderId",
+] as const;
 
 export type SyncResult = { ok: boolean; message: string };
 
+/**
+ * Imports only what the journal needs: buys with a take profit (TP) on the order form, and the sells made by
+ * those take profits. Other orders are not stored. A buy is kept even before its TP is hit, so that a TP that is
+ * hit later can still be linked when the buy is older than the 3 months OKX gives.
+ */
 export async function syncOrders(): Promise<SyncResult> {
   const { instId, credentials } = okxConfig();
   if (!credentials) return { ok: false, message: "Set OKX_API_KEY, OKX_API_SECRET and OKX_API_PASSPHRASE on the server first." };
@@ -35,19 +43,28 @@ export async function syncOrders(): Promise<SyncResult> {
         return { ok: false, message };
       }
 
-      const rows = (await getFinishedOrders(instId))
-        .map(toOrderData)
-        .filter((o): o is OrderData => o !== null && o.instId === instId)
-        .map((o) => ({ ...o, syncedAt: now }));
+      const [orders, algos] = await Promise.all([getFinishedOrders(instId), getTriggeredAlgos(instId)]);
+      const ours = orders.filter((o) => o.instId === instId);
+      const buys = ours.filter((o) => o.side === "buy" && hasTakeProfit(o)).map(toOrderData).filter((o): o is OrderData => o !== null);
+      const sells = ours.filter((o) => o.side === "sell").map(toOrderData).filter((o): o is OrderData => o !== null);
+      const stored = await tx.select({ id: orderTable.id, filledAt: orderTable.filledAt }).from(orderTable).where(eq(orderTable.side, "buy"));
+      const { linked, unlinked } = linkTakeProfits(
+        algos.filter((a) => a.instId === instId),
+        [...new Map([...stored, ...buys].map((b) => [b.id, b])).values()],
+        sells,
+      );
 
+      const rows = [...buys, ...linked].map((o) => ({ ...o, syncedAt: now }));
       const columns = getTableColumns(orderTable);
       const set = Object.fromEntries(okxFields.map((f) => [f, sql.raw(`excluded."${columns[f].name}"`)]));
       for (let i = 0; i < rows.length; i += 500) {
         await tx.insert(orderTable).values(rows.slice(i, i + 500)).onConflictDoUpdate({ target: orderTable.id, set });
       }
       await save({ permission, lastError: null, lastSuccessAt: now, received: rows.length });
-      console.log(`OKX sync: ${rows.length} filled ${instId} orders received (key permission: ${permission})`);
-      return { ok: true, message: `${rows.length} filled ${rows.length === 1 ? "order" : "orders"} received from OKX.` };
+
+      const note = unlinked.length ? ` ${unlinked.length} take ${unlinked.length === 1 ? "profit" : "profits"} could not be linked to a buy.` : "";
+      console.log(`OKX sync: ${buys.length} buys with a take profit, ${linked.length} take profit sells linked, ${unlinked.length} not linked (${unlinked.join(", ") || "none"})`);
+      return { ok: true, message: `${buys.length} buys with a take profit and ${linked.length} take profit sells received from OKX.${note}` };
     } catch (error) {
       const message = `OKX sync failed: ${error instanceof Error ? error.message : String(error)}`;
       console.error(message, error instanceof OkxError && error.code ? `(OKX code ${error.code})` : "");
@@ -64,4 +81,9 @@ export async function getSyncState() {
 
 export async function getOrders() {
   return db.select().from(orderTable).orderBy(desc(orderTable.filledAt));
+}
+
+export async function getJournals() {
+  const rows = await db.select().from(tradeJournalTable);
+  return new Map(rows.map((r) => [r.entryOrderId, { lessons: r.lessons, tags: r.tags }]));
 }
