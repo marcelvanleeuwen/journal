@@ -74,7 +74,7 @@ export function verifyCode(secret, code, now = Date.now()) {
 }
 
 /** Link for authenticator apps, shown as a QR code. @param {string} secret @param {string} account */
-export function otpauthUrl(secret, account, issuer = "Journal") {
+export function otpauthUrl(secret, account, issuer = "JournalApp") {
   const label = encodeURIComponent(`${issuer}:${account}`);
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${DIGITS}&period=${STEP_SECONDS}`;
 }

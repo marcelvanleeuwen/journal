@@ -2,7 +2,7 @@
 # Installs the BTC-USDC journal on Proxmox VE, in the style of the Proxmox VE helper scripts.
 #
 # On a Proxmox node, as root:
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelvanleeuwen/journal/main/deploy/proxmox/journal.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelvanleeuwen/journalapp/main/deploy/proxmox/journal.sh)"
 #
 # It creates two unprivileged Debian 13 LXC containers:
 #   journal-db   PostgreSQL 18, only reachable from the app container, daily pg_dump
@@ -10,10 +10,10 @@
 # Run the same command inside journal-app (or type: update) to install the latest version.
 set -Eeuo pipefail
 
-REPO="marcelvanleeuwen/journal"
+REPO="marcelvanleeuwen/journalapp"
 BRANCH="${JOURNAL_BRANCH:-main}"
 RAW="https://raw.githubusercontent.com/$REPO/$BRANCH/deploy/proxmox"
-BACKTITLE="Journal · BTC-USDC order journal for OKX"
+BACKTITLE="JournalApp · BTC-USDC order journal for OKX"
 LOG="/tmp/journal-install-$(date +%Y%m%d-%H%M%S).log"
 
 RD=$'\033[01;31m' GN=$'\033[1;92m' YW=$'\033[33m' BL=$'\033[36m' BD=$'\033[1m' CL=$'\033[m'
@@ -205,7 +205,7 @@ net() {
   echo "$n"
 }
 
-DESCRIPTION="<div align='center'><h2>Journal</h2><p>BTC-USDC order journal for OKX</p><p><a href='https://github.com/$REPO'>github.com/$REPO</a></p></div>"
+DESCRIPTION="<div align='center'><h2>JournalApp</h2><p>BTC-USDC order journal for OKX</p><p><a href='https://github.com/$REPO'>github.com/$REPO</a></p></div>"
 
 create() { # id hostname cores ram disk ip
   run pct create "$1" "$TEMPLATE_STORAGE:vztmpl/$TEMPLATE" \
@@ -287,7 +287,7 @@ msg_ok "Started the journal app"
 
 trap - ERR
 echo
-echo -e " ${GN}${BD}Journal is installed.${CL}"
+echo -e " ${GN}${BD}JournalApp is installed.${CL}"
 echo
 echo -e "   App:       ${BL}http://$APP_ADDR:3000${CL}  (CT $APP_CTID)"
 echo -e "   Database:  $DB_ADDR  (CT $DB_CTID)"

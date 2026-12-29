@@ -1,4 +1,4 @@
-# Journal
+# JournalApp
 
 My own trade journal for **BTC-USDC** on **OKX**. The app reads my trades from OKX with a **read-only**
 API key, and I add lessons and tags to each trade. It shows my results and statistics.
@@ -84,7 +84,7 @@ Checks: `npm test` (calculations), `npm run typecheck`, `npm run lint`.
 Like the Proxmox VE helper scripts, on a Proxmox node as root:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelvanleeuwen/journal/main/deploy/proxmox/journal.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelvanleeuwen/journalapp/main/deploy/proxmox/journal.sh)"
 ```
 
 See [deploy/proxmox/README.md](deploy/proxmox/README.md).

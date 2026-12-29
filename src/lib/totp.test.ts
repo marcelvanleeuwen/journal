@@ -32,5 +32,5 @@ test("a code is accepted within 30 seconds clock difference, not later", () => {
 });
 
 test("the QR link has the secret and the account", () => {
-  assert.equal(otpauthUrl("ABC", "admin"), "otpauth://totp/Journal%3Aadmin?secret=ABC&issuer=Journal&algorithm=SHA1&digits=6&period=30");
+  assert.equal(otpauthUrl("ABC", "admin"), "otpauth://totp/JournalApp%3Aadmin?secret=ABC&issuer=JournalApp&algorithm=SHA1&digits=6&period=30");
 });

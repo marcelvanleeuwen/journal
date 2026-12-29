@@ -1,9 +1,9 @@
-# Journal on Proxmox
+# JournalApp on Proxmox
 
 Install it like the Proxmox VE helper scripts: one command on a Proxmox node, as root.
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelvanleeuwen/journal/main/deploy/proxmox/journal.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelvanleeuwen/journalapp/main/deploy/proxmox/journal.sh)"
 ```
 
 Read a script before you run it as root: [journal.sh](journal.sh).
