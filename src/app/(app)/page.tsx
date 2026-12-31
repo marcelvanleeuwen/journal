@@ -24,7 +24,7 @@ export default async function TradesPage({ searchParams }: PageProps<"/">) {
             Last sync: {dateTime(j.sync?.lastSuccessAt)}
             {j.sync?.permission && <span className="text-zinc-500"> · key permission: {j.sync.permission}</span>}
           </p>
-          {j.sync?.lastError && <p className="text-rose-600">{j.sync.lastError}</p>}
+          {j.sync?.lastError && <p className="text-rose-600 dark:text-rose-400">{j.sync.lastError}</p>}
           <p className="text-xs text-zinc-500">
             Only buys with a take profit (TP) and the sells made by that TP are imported.{" "}
             {autoSync ? "The server syncs by itself once a day." : "OKX gives the last 3 months: sync at least every few weeks."}
@@ -65,6 +65,7 @@ export default async function TradesPage({ searchParams }: PageProps<"/">) {
                 <th className="num">TP ({quote})</th>
                 <th className="num">Sold ({quote})</th>
                 <th className="num">Amount ({base})</th>
+                <th className="num">Invested ({quote})</th>
                 <th className="num">Profit</th>
                 <th className="num">Return</th>
                 <th className="num">Duration</th>
@@ -81,6 +82,7 @@ export default async function TradesPage({ searchParams }: PageProps<"/">) {
                   <td className="num text-zinc-500">{t.tpPrice ? number(t.tpPrice, 2) : "–"}</td>
                   <td className="num">{number(t.exitPrice, 2)}</td>
                   <td className="num">{number(t.size)}</td>
+                  <td className="num">{number(t.invested, 2)}</td>
                   <td className={`num ${gainColor(t.profit)}`}>{money(t.profit, quote)}</td>
                   <td className={`num ${gainColor(t.returnPct)}`}>{percent(t.returnPct)}</td>
                   <td className="num text-zinc-500">{duration(t.durationMs)}</td>

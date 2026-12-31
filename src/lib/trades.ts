@@ -13,6 +13,8 @@ export type Trade = {
   openedAt: Date;
   closedAt: Date;
   durationMs: number;
+  /** What the whole buy cost in the quote currency, fees included */
+  invested: number;
   /** BTC sold by the take profit */
   size: number;
   /** Cost of one BTC of the buy, fees included */
@@ -73,7 +75,8 @@ export function buildTrades(orders: OrderData[], journals: Map<string, Journal>,
       continue;
     }
     const received = entry.size - feeIn(entry, base);
-    const entryPrice = (entry.notional + feeIn(entry, quote)) / received;
+    const invested = entry.notional + feeIn(entry, quote);
+    const entryPrice = invested / received;
     const size = exits.reduce((sum, o) => sum + o.size + feeIn(o, base), 0);
     const proceeds = exits.reduce((sum, o) => sum + o.notional - feeIn(o, quote), 0);
     const cost = entryPrice * size;
@@ -91,6 +94,7 @@ export function buildTrades(orders: OrderData[], journals: Map<string, Journal>,
       openedAt: entry.filledAt,
       closedAt,
       durationMs: closedAt.getTime() - entry.filledAt.getTime(),
+      invested,
       size,
       entryPrice,
       exitPrice: exits.reduce((sum, o) => sum + o.notional, 0) / exits.reduce((sum, o) => sum + o.size, 0),

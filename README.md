@@ -16,6 +16,7 @@ and it can also run on Flux Orbit without changes.
 - The server syncs with OKX by itself once a day (turn it off with `AUTO_SYNC=false`)
 - See the profit per month as a **share of your OKX trading account** (page **Statistics**). The sync saves the
   account value every day; for earlier months you fill it in yourself
+- Light or dark: follows your device, or choose it yourself at the top of the page
 - Download a backup file with all trades, notes and account values, and import it again (page **Backup**)
 
 Profit includes all fees: the cost of one BTC is the buy price plus fees, and a fee in BTC is valued at the

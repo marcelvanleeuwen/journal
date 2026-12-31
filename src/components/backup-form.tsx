@@ -11,7 +11,7 @@ export function BackupForm() {
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className="btn">{pending ? "Importing…" : "Import backup"}</button>
         {state.message && <span key={state.at} className="text-sm text-emerald-600 dark:text-emerald-400">{state.message}</span>}
-        {state.error && <span key={state.at} className="text-sm text-rose-600">{state.error}</span>}
+        {state.error && <span key={state.at} className="text-sm text-rose-600 dark:text-rose-400">{state.error}</span>}
       </div>
     </form>
   );

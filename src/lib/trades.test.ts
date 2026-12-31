@@ -24,6 +24,7 @@ test("a buy and its take profit make one trade, with fees in BTC and USDC", () =
   assert.equal(trades.length, 1);
   const t = trades[0];
   close(t.entryPrice, 9_000 / 0.0999);
+  close(t.invested, 9_000);
   close(t.size, 0.0999);
   close(t.profit, 0.0999 * 99_000 - 9.89 - 9_000);
   close(t.fees, 0.0001 * 90_000 + 9.89);
@@ -41,9 +42,16 @@ test("several take profit sells of one buy are one trade", () => {
   const tp2 = order("S2", "sell", 0.1, 60_000, 0, "USDC", t0 + 3 * day, "B1");
   const { trades } = buildTrades([buy, tp1, tp2], new Map(), "BTC", "USDC");
   assert.equal(trades.length, 1);
+  close(trades[0].invested, 10_000); // the whole buy, once
   close(trades[0].profit, 500 + 1_000);
   close(trades[0].exitPrice, 57_500);
   assert.equal(trades[0].durationMs, 3 * day);
+});
+
+test("a buy fee in USDC is part of what was invested", () => {
+  const buy = order("B1", "buy", 0.1, 50_000, 5, "USDC", t0);
+  const tp = order("S1", "sell", 0.1, 55_000, 0, "USDC", t0 + day, "B1");
+  close(buildTrades([buy, tp], new Map(), "BTC", "USDC").trades[0].invested, 5_005);
 });
 
 test("a TP that was not hit is open, a TP without profit is left out, other sells are ignored", () => {

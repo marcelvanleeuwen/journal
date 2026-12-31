@@ -19,7 +19,7 @@ export function JournalForm({ tradeId, lessons, tags, knownTags }: { tradeId: st
       <div className="flex items-center gap-3">
         <button type="submit" disabled={pending} className="btn">{pending ? "Saving…" : "Save"}</button>
         {state.message && <span key={state.at} className="text-sm text-emerald-600 dark:text-emerald-400">{state.message}</span>}
-        {state.error && <span key={state.at} className="text-sm text-rose-600">{state.error}</span>}
+        {state.error && <span key={state.at} className="text-sm text-rose-600 dark:text-rose-400">{state.error}</span>}
       </div>
     </form>
   );

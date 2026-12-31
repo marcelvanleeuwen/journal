@@ -29,7 +29,7 @@ export function LoginForm() {
           className="input tracking-widest"
         />
       </div>
-      {state.error && <p className="text-sm text-rose-600">{state.error}</p>}
+      {state.error && <p className="text-sm text-rose-600 dark:text-rose-400">{state.error}</p>}
       <button type="submit" disabled={pending} className="btn w-full">
         {pending ? "Logging in…" : "Log in"}
       </button>

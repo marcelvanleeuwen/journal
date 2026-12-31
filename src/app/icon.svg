@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- a journal: green cover, dark spine -->
+  <clipPath id="c"><rect width="64" height="64" rx="14"/></clipPath>
+  <g clip-path="url(#c)">
+    <path d="M0 0h64v64H0z" fill="#059669"/>
+    <path d="M0 0h12v64H0z" fill="#064e3b"/>
+  </g>
+  <!-- the price rises to the take profit -->
+  <path d="M21 47l10-12 8 6 12-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="51" cy="17" r="7.500" fill="#fde047"/>
+</svg>

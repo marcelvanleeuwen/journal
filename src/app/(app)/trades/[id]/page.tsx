@@ -22,6 +22,7 @@ export default async function TradePage({ params }: PageProps<"/trades/[id]">) {
     ["Cost per " + j.base, price(trade.entryPrice, j.quote)],
     ["TP price", price(trade.tpPrice, j.quote)],
     ["Sold at", price(trade.exitPrice, j.quote)],
+    ["Invested", money(trade.invested, j.quote)],
     ["Amount sold", `${number(trade.size)} ${j.base}`],
     ["Fees", money(trade.fees, j.quote)],
     ["Profit", money(trade.profit, j.quote)],
