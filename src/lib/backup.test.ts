@@ -17,10 +17,17 @@ const backup: Backup = {
     },
   ],
   journals: [{ entryOrderId: "B1", lessons: "Patience", tags: ["dip"], updatedAt: at }],
+  accountValues: [{ day: "2026-10-01", value: 10_000, manual: false }, { day: "2026-10-01", value: 9_500, manual: true }],
 };
 
 test("a backup file reads back the same orders and notes", () => {
   assert.deepEqual(parseBackup(toBackupText(backup)), backup);
+});
+
+test("a backup from before the account values can still be imported", () => {
+  const old = JSON.parse(toBackupText(backup));
+  delete old.accountValues;
+  assert.deepEqual(parseBackup(JSON.stringify(old)), { ...backup, accountValues: [] });
 });
 
 test("orders that are not part of a trade are left out of the file and of the import", () => {
@@ -54,4 +61,7 @@ test("a wrong order or note is refused, and nothing is half read", () => {
   assert.throws(broken((d) => (d.orders[0].filledAt = "yesterday")), /order 1: filledAt/);
   assert.throws(broken((d) => d.orders.push(d.orders[0])), /same order twice/);
   assert.throws(broken((d) => (d.journals[0].tags = "dip")), /note 1: tags/);
+  assert.throws(broken((d) => (d.accountValues[0].day = "2026-02-31")), /account value 1: day/);
+  assert.throws(broken((d) => (d.accountValues[1].value = 0)), /account value 2: value/);
+  assert.throws(broken((d) => d.accountValues.push(d.accountValues[0])), /same day/);
 });

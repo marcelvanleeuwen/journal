@@ -1,10 +1,11 @@
 import "server-only";
 import { desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { db } from "./db.ts";
-import { getFinishedOrders, getKeyPermission, getTriggeredAlgos, OkxError, okxConfig } from "./okx.ts";
+import { today } from "./format.ts";
+import { getAccountValue, getFinishedOrders, getKeyPermission, getTriggeredAlgos, OkxError, okxConfig } from "./okx.ts";
 import { isReadOnly } from "./okx-sign.ts";
 import { hasTakeProfit, linkTakeProfits, toOrderData, type OrderData } from "./orders.ts";
-import { orderTable, syncTable, tradeJournalTable } from "./schema.ts";
+import { accountValueTable, orderTable, syncTable, tradeJournalTable } from "./schema.ts";
 
 const SYNC_ID = "okx";
 const LOCK_ID = 727_003; // one sync at a time, also with several servers
@@ -43,7 +44,15 @@ export async function syncOrders(): Promise<SyncResult> {
         return { ok: false, message };
       }
 
-      const [orders, algos] = await Promise.all([getFinishedOrders(instId), getTriggeredAlgos(instId)]);
+      const [orders, algos, accountValue] = await Promise.all([
+        getFinishedOrders(instId),
+        getTriggeredAlgos(instId),
+        // Trades are more important: without the account value the sync goes on.
+        getAccountValue().catch((error) => {
+          console.error("OKX account value not available:", error instanceof Error ? error.message : error);
+          return null;
+        }),
+      ]);
       const ours = orders.filter((o) => o.instId === instId);
       const buys = ours.filter((o) => o.side === "buy" && hasTakeProfit(o)).map(toOrderData).filter((o): o is OrderData => o !== null);
       const sells = ours.filter((o) => o.side === "sell").map(toOrderData).filter((o): o is OrderData => o !== null);
@@ -57,8 +66,19 @@ export async function syncOrders(): Promise<SyncResult> {
       const rows = [...buys, ...linked].map((o) => ({ ...o, syncedAt: now }));
       const columns = getTableColumns(orderTable);
       const set = Object.fromEntries(okxFields.map((f) => [f, sql.raw(`excluded."${columns[f].name}"`)]));
-      for (let i = 0; i < rows.length; i += 500) {
-        await tx.insert(orderTable).values(rows.slice(i, i + 500)).onConflictDoUpdate({ target: orderTable.id, set });
+      // Nested transactions: after a database error in one of them, the rest (and saving the error) still works.
+      await tx.transaction(async (part) => {
+        for (let i = 0; i < rows.length; i += 500) {
+          await part.insert(orderTable).values(rows.slice(i, i + 500)).onConflictDoUpdate({ target: orderTable.id, set });
+        }
+      });
+      if (accountValue !== null) {
+        try {
+          // The first value of a day stays: it is the closest to the start of the month.
+          await tx.transaction((part) => part.insert(accountValueTable).values({ day: today(now), value: accountValue }).onConflictDoNothing());
+        } catch (error) {
+          console.error("Account value not saved:", error);
+        }
       }
       await save({ permission, lastError: null, lastSuccessAt: now, received: rows.length });
 
@@ -81,6 +101,10 @@ export async function getSyncState() {
 
 export async function getOrders() {
   return db.select().from(orderTable).orderBy(desc(orderTable.filledAt));
+}
+
+export async function getAccountValues() {
+  return db.select().from(accountValueTable).orderBy(accountValueTable.day);
 }
 
 export async function getJournals() {

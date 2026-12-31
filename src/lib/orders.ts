@@ -77,6 +77,15 @@ const num = (text: string | undefined) => {
 };
 const time = (text: string | undefined) => (text && Number(text) > 0 ? new Date(Number(text)) : null);
 
+/** The TP price set on the order form. A TP can also be a share of the price: 0.1 is 10% above the buy. */
+function takeProfitPrice(o: OkxOrder, avgPrice: number) {
+  for (const a of o.attachAlgoOrds ?? []) {
+    if (num(a.tpTriggerPx) > 0) return num(a.tpTriggerPx);
+    if (num(a.tpTriggerRatio) > 0) return avgPrice * (1 + num(a.tpTriggerRatio));
+  }
+  return null;
+}
+
 /** Null for an order without fills (a canceled order that never traded is not part of the journal). */
 export function toOrderData(o: OkxOrder): OrderData | null {
   const size = num(o.accFillSz);
@@ -101,7 +110,7 @@ export function toOrderData(o: OkxOrder): OrderData | null {
     rebateCcy: o.rebateCcy || null,
     createdAt,
     filledAt: time(o.fillTime) ?? time(o.uTime) ?? createdAt,
-    tpPrice: num(o.attachAlgoOrds?.find((a) => num(a.tpTriggerPx) > 0)?.tpTriggerPx) || null,
+    tpPrice: takeProfitPrice(o, avgPrice),
     entryOrderId: null,
     source: o.source || null,
     algoId: o.algoId || null,

@@ -1,5 +1,6 @@
 // Trades of the journal: a buy with a take profit, and the sell(s) that take profit made.
 // Only trades where the take profit was hit with a profit are part of the journal.
+import { today } from "./format.ts";
 import { feeIn, type OrderData } from "./orders.ts";
 
 export type Journal = { lessons: string | null; tags: string[] };
@@ -51,10 +52,6 @@ export type Summary = {
 
 function feesInQuote(o: OrderData, base: string, quote: string) {
   return feeIn(o, quote) + feeIn(o, base) * o.avgPrice;
-}
-
-function monthOf(date: Date) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit" }).format(date);
 }
 
 /** `orders`: the stored buys with a take profit, and the take profit sells with their entryOrderId. */
@@ -122,7 +119,7 @@ function summarize(trades: Trade[], open: number, withoutProfit: number): Summar
     map.set(key, g);
   };
   for (const t of trades) {
-    add(months, monthOf(t.closedAt), t);
+    add(months, today(t.closedAt).slice(0, 7), t);
     for (const tag of t.tags) add(tags, tag, t);
   }
   const n = trades.length;

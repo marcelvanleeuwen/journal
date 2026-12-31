@@ -10,3 +10,7 @@ deploy
 .DS_Store
 README.md
 AGENTS.md
+
+# backups of the journal: private data
+journal-backup-*.json
+*.dump

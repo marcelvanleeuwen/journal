@@ -1,5 +1,8 @@
-// Backup file of the journal: the stored orders (with the take profit links) and your notes.
+// Backup file of the journal: the stored orders (with the take profit links), your notes and the account values.
 // Pure code, so it can be tested without a database.
+
+import type { AccountValue } from "./account-value.ts";
+import { isDate } from "./format.ts";
 
 export const BACKUP_FORMAT = "okx-journal-backup";
 export const BACKUP_VERSION = 1;
@@ -31,7 +34,7 @@ export type BackupOrder = {
 
 export type BackupJournal = { entryOrderId: string; lessons: string | null; tags: string[]; updatedAt: Date };
 
-export type Backup = { orders: BackupOrder[]; journals: BackupJournal[] };
+export type Backup = { orders: BackupOrder[]; journals: BackupJournal[]; accountValues: AccountValue[] };
 
 export class BackupError extends Error {}
 
@@ -49,7 +52,8 @@ export function toBackupText(backup: Backup, exportedAt = new Date()): string {
     tpPrice: o.tpPrice, entryOrderId: o.entryOrderId,
   }));
   const journals = backup.journals.map((j) => ({ entryOrderId: j.entryOrderId, lessons: j.lessons, tags: j.tags, updatedAt: j.updatedAt }));
-  return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt, orders, journals }, null, 2) + "\n";
+  const accountValues = backup.accountValues.map((v) => ({ day: v.day, value: v.value, manual: v.manual }));
+  return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt, orders, journals, accountValues }, null, 2) + "\n";
 }
 
 /** Reads and checks a backup file. Throws a BackupError with a readable message when something is wrong. */
@@ -69,7 +73,12 @@ export function parseBackup(text: string): Backup {
   const journals = data.journals.map((j, i) => readJournal(j, `note ${i + 1}`));
   if (new Set(orders.map((o) => o.id)).size !== orders.length) throw new BackupError("The backup has the same order twice.");
   if (new Set(journals.map((j) => j.entryOrderId)).size !== journals.length) throw new BackupError("The backup has notes for the same trade twice.");
-  return { orders, journals };
+  // Not in backups from before the account values.
+  const values = data.accountValues ?? [];
+  if (!Array.isArray(values)) throw new BackupError("The account values in the backup are not a list.");
+  const accountValues = values.map((v, i) => readAccountValue(v, `account value ${i + 1}`));
+  if (new Set(accountValues.map((v) => `${v.day} ${v.manual}`)).size !== accountValues.length) throw new BackupError("The backup has two account values for the same day.");
+  return { orders, journals, accountValues };
 }
 
 function readOrder(value: unknown, where: string): BackupOrder {
@@ -95,6 +104,16 @@ function readJournal(value: unknown, where: string): BackupJournal {
   }
   const lessons = r.text("lessons", true, 20_000);
   return { entryOrderId: r.text("entryOrderId"), lessons, tags, updatedAt: r.date("updatedAt") };
+}
+
+function readAccountValue(value: unknown, where: string): AccountValue {
+  if (!isObject(value)) throw new BackupError(`${where} is not an account value.`);
+  const r = reader(value, where);
+  const day = r.text("day");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isDate(day)) throw new BackupError(`${where}: day must be a date like 2026-12-31.`);
+  const amount = r.number("value");
+  if (!(amount > 0)) throw new BackupError(`${where}: value must be more than 0.`);
+  return { day, value: amount, manual: value.manual === true };
 }
 
 function reader(o: Record<string, unknown>, where: string) {

@@ -35,6 +35,9 @@ test("a buy with a TP on the order form is recognised", () => {
   assert.equal(hasTakeProfit({ ...base, attachAlgoOrds: [{ tpTriggerPx: "99000", slTriggerPx: "" }] }), true);
   assert.equal(hasTakeProfit({ ...base, attachAlgoOrds: [] }), false);
   assert.equal(toOrderData({ ...base, attachAlgoOrds: [{ tpTriggerPx: "99000" }] })!.tpPrice, 99000);
+  // A TP as a share of the price also gets a price; without one the backup would leave the buy out.
+  assert.ok(Math.abs(toOrderData({ ...base, attachAlgoOrds: [{ tpTriggerPx: "", tpTriggerRatio: "0.1" }] })!.tpPrice! - 55_000) < 1e-6);
+  assert.equal(toOrderData(base)!.tpPrice, null);
 });
 
 test("a triggered TP is linked to the buy that was filled at the same moment, a stop loss is not", () => {

@@ -1,7 +1,7 @@
 // Data model of the journal.
 // After a change here: `npm run db:generate` writes a migration to drizzle/, `npm run db:migrate` applies it.
 import { sql } from "drizzle-orm";
-import { doublePrecision, index, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 export const orderSide = pgEnum("OrderSide", ["buy", "sell"]);
 
@@ -53,6 +53,20 @@ export const tradeJournalTable = pgTable("TradeJournal", {
   tags: text().array().notNull().default(sql`'{}'::text[]`),
   updatedAt: time().notNull(),
 });
+
+/** Value of the OKX trading account per day, saved by the sync. OKX does not give old values. */
+export const accountValueTable = pgTable(
+  "AccountValue",
+  {
+    /** yyyy-mm-dd, Amsterdam time */
+    day: text().notNull(),
+    /** In USD */
+    value: doublePrecision().notNull(),
+    /** Typed in on the statistics page. Kept next to the value from OKX, so removing it brings that one back. */
+    manual: boolean().notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.manual] })],
+);
 
 /** State of the last sync with OKX (one row). */
 export const syncTable = pgTable("Sync", {

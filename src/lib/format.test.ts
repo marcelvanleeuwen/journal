@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duration, isDate, plainNumber, price, today } from "./format.ts";
+import { duration, isDate, price, today } from "./format.ts";
 
 test("today follows the Dutch clock, not UTC", () => {
   assert.equal(today(new Date("2026-12-27T23:30:00Z")), "2026-12-28");
@@ -15,7 +15,6 @@ test("only days that exist are dates", () => {
 
 test("very small prices stay readable", () => {
   assert.equal(price(0.00000295, "EUR"), "€0.00000295");
-  assert.equal(plainNumber(0.00000295), "0.00000295");
 });
 
 test("durations are short and readable", () => {

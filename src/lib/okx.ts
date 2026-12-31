@@ -24,19 +24,19 @@ export function okxConfig() {
 
 type Envelope<T> = { code: string; msg: string; data: T[] };
 
-async function get<T>(path: string, query: Record<string, string> = {}, signed = true): Promise<T[]> {
+async function get<T>(path: string, query: Record<string, string> = {}): Promise<T[]> {
   const { baseUrl, credentials } = okxConfig();
   const qs = new URLSearchParams(query).toString();
   const requestPath = qs ? `${path}?${qs}` : path;
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (signed) {
-    if (!credentials) throw new OkxError("OKX_API_KEY, OKX_API_SECRET and OKX_API_PASSPHRASE must be set.");
-    const timestamp = new Date().toISOString();
-    headers["OK-ACCESS-KEY"] = credentials.key;
-    headers["OK-ACCESS-SIGN"] = okxSignature(credentials.secret, timestamp, "GET", requestPath);
-    headers["OK-ACCESS-TIMESTAMP"] = timestamp;
-    headers["OK-ACCESS-PASSPHRASE"] = credentials.passphrase;
-  }
+  if (!credentials) throw new OkxError("OKX_API_KEY, OKX_API_SECRET and OKX_API_PASSPHRASE must be set.");
+  const timestamp = new Date().toISOString();
+  const headers = {
+    Accept: "application/json",
+    "OK-ACCESS-KEY": credentials.key,
+    "OK-ACCESS-SIGN": okxSignature(credentials.secret, timestamp, "GET", requestPath),
+    "OK-ACCESS-TIMESTAMP": timestamp,
+    "OK-ACCESS-PASSPHRASE": credentials.passphrase,
+  };
   const response = await fetch(baseUrl + requestPath, { method: "GET", headers, cache: "no-store", signal: AbortSignal.timeout(10_000) });
   const body = (await response.json().catch(() => null)) as Envelope<T> | null;
   if (!response.ok || !body || body.code !== "0") {
@@ -49,6 +49,15 @@ async function get<T>(path: string, query: Record<string, string> = {}, signed =
 export async function getKeyPermission(): Promise<string> {
   const [config] = await get<{ perm: string }>("/api/v5/account/config");
   return config?.perm ?? "";
+}
+
+/** Value of everything in the trading account now, in USD. Money in the funding account is not included. */
+export async function getAccountValue(): Promise<number | null> {
+  const [account] = await get<{ totalEq: string }>("/api/v5/account/balance");
+  const value = Number(account?.totalEq);
+  if (value > 0) return value;
+  console.warn("OKX gave no account value.");
+  return null;
 }
 
 const PAGE = 100;
@@ -90,15 +99,4 @@ export async function getTriggeredAlgos(instId: string) {
     allPages<OkxAlgo>("/api/v5/trade/orders-algo-history", query("oco"), (a) => a.algoId),
   ]);
   return [...conditional, ...oco];
-}
-
-/** Last traded price, public data. Null if OKX cannot be reached. */
-export async function getLastPrice(instId: string): Promise<number | null> {
-  try {
-    const [ticker] = await get<{ last: string }>("/api/v5/market/ticker", { instId }, false);
-    const last = Number(ticker?.last);
-    return last > 0 ? last : null;
-  } catch {
-    return null;
-  }
 }

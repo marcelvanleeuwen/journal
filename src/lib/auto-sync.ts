@@ -1,12 +1,9 @@
 import "server-only";
 import { okxConfig } from "./okx.ts";
+import { syncDue } from "./sync-due.ts";
 import { getSyncState, syncOrders } from "./sync.ts";
 
 const HOUR = 60 * 60 * 1000;
-/** Sync when the last successful sync is older than this. */
-const EVERY = 24 * HOUR;
-/** After a failed sync, wait this long before trying again. */
-const RETRY_AFTER = 3 * HOUR;
 
 /** Whether the server syncs by itself. Set AUTO_SYNC=false to turn it off. */
 export function autoSyncEnabled() {
@@ -25,10 +22,7 @@ export function startAutoSync() {
   const check = async () => {
     try {
       const state = await getSyncState();
-      const now = Date.now();
-      const lastSuccess = state?.lastSuccessAt?.getTime() ?? 0;
-      const lastTry = state?.lastSyncAt?.getTime() ?? 0;
-      if (now - lastSuccess < EVERY || now - lastTry < RETRY_AFTER) return;
+      if (!syncDue(state?.lastSuccessAt, state?.lastSyncAt)) return;
       const result = await syncOrders();
       console.log(`Automatic sync: ${result.ok ? "" : "failed: "}${result.message}`);
     } catch (error) {

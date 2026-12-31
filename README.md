@@ -14,7 +14,9 @@ and it can also run on Flux Orbit without changes.
 - Add lessons and tags to each trade, and filter the trades by tag
 - See the number of trades, profit, average return and average duration, and the results per month and per tag
 - The server syncs with OKX by itself once a day (turn it off with `AUTO_SYNC=false`)
-- Download a backup file with all trades and notes, and import it again (page **Backup**)
+- See the profit per month as a **share of your OKX trading account** (page **Statistics**). The sync saves the
+  account value every day; for earlier months you fill it in yourself
+- Download a backup file with all trades, notes and account values, and import it again (page **Backup**)
 
 Profit includes all fees: the cost of one BTC is the buy price plus fees, and a fee in BTC is valued at the
 price of the order.

@@ -21,11 +21,6 @@ export function price(value: number | null | undefined, currency: string) {
   return formatAmount(value, currency, decimals);
 }
 
-/** For input fields: all decimals, no thousands separators, no 2.95e-6 */
-export function plainNumber(value: number) {
-  return value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 });
-}
-
 export function number(value: number | null | undefined, maxDecimals = 8) {
   if (value == null) return "–";
   return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: maxDecimals }).format(value);

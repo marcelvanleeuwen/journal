@@ -5,13 +5,15 @@ import { revalidatePath } from "next/cache";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isMonth } from "@/lib/account-value";
 import { BackupError, MAX_BACKUP_BYTES, parseBackup } from "@/lib/backup";
 import { restoreBackup } from "@/lib/backup-store";
 import { db } from "@/lib/db";
+import { money } from "@/lib/format";
 import { parseTags } from "@/lib/orders";
 import { verifyPassword } from "@/lib/password";
 import { verifyCode } from "../../scripts/totp.mjs";
-import { orderTable, tradeJournalTable } from "@/lib/schema";
+import { accountValueTable, orderTable, tradeJournalTable } from "@/lib/schema";
 import { getSession, requireLogin, secureCookie } from "@/lib/session";
 import { syncOrders } from "@/lib/sync";
 
@@ -108,9 +110,32 @@ export async function saveJournal(tradeId: string, _prev: FormState, formData: F
   return { ok: true, message: "Saved.", at: Date.now() };
 }
 
+// ---------- Statistics ----------
+
+/** Saves the account value at the start of a month, for months from before the app saved it. Empty removes it again. */
+export async function saveOpeningValue(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireLogin();
+  const month = String(formData.get("month") ?? "");
+  const text = String(formData.get("value") ?? "").trim();
+  if (!isMonth(month)) return { error: "Choose a month.", at: Date.now() };
+  const day = `${month}-01`;
+  if (text === "") {
+    const removed = await db.delete(accountValueTable).where(and(eq(accountValueTable.day, day), eq(accountValueTable.manual, true))).returning({ day: accountValueTable.day });
+    revalidatePath("/", "layout");
+    return removed.length ? { ok: true, message: `Your value for ${month} was removed.`, at: Date.now() } : { error: "Fill in an amount.", at: Date.now() };
+  }
+  // "10.000" is ten thousand in Dutch, but JavaScript reads it as 10.
+  if (/^\d{1,3}(\.\d{3})+$/.test(text)) return { error: "Write the amount without thousands separators, for example 10000.", at: Date.now() };
+  const value = Number(text);
+  if (!Number.isFinite(value) || value <= 0) return { error: "Fill in an amount above 0.", at: Date.now() };
+  await db.insert(accountValueTable).values({ day, value, manual: true }).onConflictDoUpdate({ target: [accountValueTable.day, accountValueTable.manual], set: { value } });
+  revalidatePath("/", "layout");
+  return { ok: true, message: `Saved for ${month}: ${money(value, "USD")}.`, at: Date.now() };
+}
+
 // ---------- Backup ----------
 
-/** Adds the orders and notes from a backup file. Nothing is removed; see restoreBackup. */
+/** Adds the orders, notes and account values from a backup file. Nothing is removed; see restoreBackup. */
 export async function importBackup(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireLogin();
   const file = formData.get("file");
@@ -119,12 +144,12 @@ export async function importBackup(_prev: FormState, formData: FormData): Promis
   try {
     const backup = parseBackup(await file.text());
     const r = await restoreBackup(backup);
-    console.log(`Backup imported: ${r.ordersAdded} orders added, ${r.ordersKnown} already there, ${r.notesSaved} notes saved, ${r.notesKept} notes kept (same or newer here)`);
+    console.log(`Backup imported: ${r.ordersAdded} orders added, ${r.ordersKnown} already there, ${r.notesSaved} notes saved, ${r.notesKept} notes kept (same or newer here), ${r.valuesAdded} account values added`);
     revalidatePath("/", "layout");
     const kept = r.notesKept ? ` ${r.notesKept} ${r.notesKept === 1 ? "note was" : "notes were"} kept, because the journal has the same or a newer version.` : "";
     return {
       ok: true,
-      message: `${r.ordersAdded} orders added (${r.ordersKnown} were already there), ${r.notesSaved} ${r.notesSaved === 1 ? "note" : "notes"} saved.${kept}`,
+      message: `${r.ordersAdded} orders added (${r.ordersKnown} were already there), ${r.notesSaved} ${r.notesSaved === 1 ? "note" : "notes"} saved, ${r.valuesAdded} account ${r.valuesAdded === 1 ? "value" : "values"} added.${kept}`,
       at: Date.now(),
     };
   } catch (error) {
